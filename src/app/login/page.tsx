@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { LogoMark } from '@/components/Icons'
-import { LoginForm } from './LoginForm'
+import { ExpiredNotice, LoginForm } from './LoginForm'
 
 export const metadata: Metadata = { title: 'Sign in · Crowd Management System' }
 
@@ -39,10 +39,10 @@ export default function LoginPage() {
           </p>
           <h2 className="text-2xl font-semibold tracking-tight">Sign in</h2>
           <p className="mt-1.5 mb-8 text-sm text-ink-2">Use the account you were given for this dashboard.</p>
-          {/* LoginForm reads ?expired=1 with useSearchParams, a per-request value, so it streams. */}
-          <Suspense fallback={<div className="h-64" />}>
-            <LoginForm />
+          <Suspense>
+            <ExpiredNotice />
           </Suspense>
+          <LoginForm />
         </div>
       </section>
     </main>
