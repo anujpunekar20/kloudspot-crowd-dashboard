@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import { isValidDate, previousDay, siteDayRange, todayIn } from './time'
+
+describe('todayIn', () => {
+  const nowIST10am = Date.UTC(2026, 11, 14, 4, 30) // 10:00 in India
+
+  it('returns the calendar date in the given timezone', () => {
+    expect(todayIn('Asia/Kolkata', nowIST10am)).toBe('2026-12-14')
+  })
+
+  it('can be a day behind the viewer for sites west of them', () => {
+    expect(todayIn('America/Los_Angeles', nowIST10am)).toBe('2026-12-13')
+  })
+})
+
+describe('siteDayRange', () => {
+  it('covers the site-local day with an inclusive end (Dubai, UTC+4)', () => {
+    expect(siteDayRange('2026-10-20', 'Asia/Dubai')).toEqual({
+      fromUtc: Date.UTC(2026, 9, 19, 20),
+      toUtc: Date.UTC(2026, 9, 20, 20) - 1,
+    })
+  })
+
+  it('handles half-hour offsets (India, UTC+5:30)', () => {
+    expect(siteDayRange('2026-10-20', 'Asia/Kolkata').fromUtc).toBe(Date.UTC(2026, 9, 19, 18, 30))
+  })
+
+  it('makes the US DST-end day 25 hours long', () => {
+    expect(siteDayRange('2026-11-01', 'America/Los_Angeles')).toEqual({
+      fromUtc: Date.UTC(2026, 10, 1, 7),
+      toUtc: Date.UTC(2026, 10, 2, 8) - 1,
+    })
+  })
+
+  it('matches the Figma cURL example (Tokyo)', () => {
+    expect(siteDayRange('2025-12-10', 'Asia/Tokyo')).toEqual({
+      fromUtc: 1765292400000,
+      toUtc: 1765378799999,
+    })
+  })
+})
+
+describe('previousDay', () => {
+  it('crosses month boundaries', () => {
+    expect(previousDay('2026-10-01')).toBe('2026-09-30')
+    expect(previousDay('2026-03-01')).toBe('2026-02-28')
+  })
+})
+
+describe('isValidDate', () => {
+  it('accepts real YYYY-MM-DD dates only', () => {
+    expect(isValidDate('2026-10-20')).toBe(true)
+    expect(isValidDate('2026-13-45')).toBe(false)
+    expect(isValidDate('2026-02-30')).toBe(false)
+    expect(isValidDate('abc')).toBe(false)
+  })
+})
