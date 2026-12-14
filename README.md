@@ -94,6 +94,7 @@ scripts/mock-socket.mjs    dev-only Socket.IO stand-in
 - **Staging analytics is slow.** Calls took 4 to 40+ seconds while I was building this, and at times didn't answer at all. Each widget waits up to 45 s and then offers a retry; past days are cached after their first load.
 - The Swagger example site ID (`SITE-AE-DXB-001`) is rejected by the API. Real site IDs are UUIDs from `GET /api/sites`, which the app loads.
 - Entry records include a `gender` field that Swagger doesn't document; the table uses it.
+- An invalid or expired token returns 403 (not 401), and `/api/health`, labelled a public health check, also requires a token.
 
 ## Deliberately left out
 
