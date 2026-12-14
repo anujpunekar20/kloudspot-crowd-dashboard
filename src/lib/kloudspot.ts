@@ -7,7 +7,8 @@ import { getToken } from './session'
 // Server-only client for Kloudspot's REST API (the BFF side). The browser never calls these URLs.
 const API = process.env.KLOUDSPOT_API_URL
 
-const TIMEOUT_MS = 25_000
+// Staging analytics calls take 4-40 s depending on load; give them room before showing an error.
+const TIMEOUT_MS = 45_000
 
 /** The JWT on success, null on wrong credentials. Throws on anything else (network, 5xx). */
 export async function login(email: string, password: string): Promise<string | null> {
@@ -85,20 +86,38 @@ export const getSites = cache(() => kfetch<Site[]>('/api/sites'))
 
 const range = (siteId: string, r: DayRange) => ({ siteId, fromUtc: r.fromUtc, toUtc: r.toUtc })
 
+// A finished day's analytics never change, so keep them in server memory. Today's are always fetched.
+// Safe to share between users: the data is per site, not per user, and every request has already
+// passed getSites() with its own token before a widget asks for analytics.
+// ponytail: unbounded-ish Map per server instance (capped at 500); a shared cache (Redis/KV) if it ever matters.
+const pastDays = new Map<string, Promise<unknown>>()
+function analytics<T>(path: string, body: { toUtc: number }): Promise<T> {
+  if (body.toUtc >= Date.now()) return kfetch<T>(path, body)
+  const key = path + JSON.stringify(body)
+  let hit = pastDays.get(key) as Promise<T> | undefined
+  if (!hit) {
+    if (pastDays.size >= 500) pastDays.delete(pastDays.keys().next().value!)
+    hit = kfetch<T>(path, body)
+    hit.catch(() => pastDays.delete(key)) // never cache a failure
+    pastDays.set(key, hit)
+  }
+  return hit
+}
+
 export async function getFootfall(siteId: string, r: DayRange): Promise<number> {
-  return (await kfetch<{ footfall: number }>('/api/analytics/footfall', range(siteId, r))).footfall
+  return (await analytics<{ footfall: number }>('/api/analytics/footfall', range(siteId, r))).footfall
 }
 
 export async function getDwell(siteId: string, r: DayRange): Promise<number> {
-  return (await kfetch<{ avgDwellMinutes: number }>('/api/analytics/dwell', range(siteId, r))).avgDwellMinutes
+  return (await analytics<{ avgDwellMinutes: number }>('/api/analytics/dwell', range(siteId, r))).avgDwellMinutes
 }
 
 export async function getOccupancy(siteId: string, r: DayRange): Promise<OccupancyBucket[]> {
-  return (await kfetch<{ buckets: OccupancyBucket[] }>('/api/analytics/occupancy', range(siteId, r))).buckets
+  return (await analytics<{ buckets: OccupancyBucket[] }>('/api/analytics/occupancy', range(siteId, r))).buckets
 }
 
 export async function getDemographics(siteId: string, r: DayRange): Promise<DemographicsBucket[]> {
-  return (await kfetch<{ buckets: DemographicsBucket[] }>('/api/analytics/demographics', range(siteId, r))).buckets
+  return (await analytics<{ buckets: DemographicsBucket[] }>('/api/analytics/demographics', range(siteId, r))).buckets
 }
 
 export function getEntries(siteId: string, r: DayRange, page: number, pageSize = 10): Promise<EntriesPage> {
