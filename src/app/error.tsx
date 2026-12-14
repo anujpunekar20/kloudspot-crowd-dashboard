@@ -1,5 +1,7 @@
 'use client'
 
+import { logoutAction } from '@/app/(app)/actions'
+
 /**
  * Last-resort boundary for anything the per-widget error states don't catch: the site list
  * failing to load, or a response shaped differently from what we expect. Sits at the root so it
@@ -13,9 +15,16 @@ export default function Error({ retry }: { error: unknown; retry: () => void }) 
       <p className="text-sm text-ink-2">
         The analytics server didn’t respond as expected. This is usually temporary.
       </p>
-      <button type="button" className="btn-quiet" onClick={() => retry()}>
-        Try again
-      </button>
+      <div className="flex gap-3">
+        <button type="button" className="btn-quiet" onClick={() => retry()}>
+          Try again
+        </button>
+        {/* This boundary replaces the app shell (and its Log out), and proxy.ts bounces /login
+            while the cookie exists, so without this a persistent failure has no way out. */}
+        <form action={logoutAction}>
+          <button type="submit" className="btn-quiet">Log out</button>
+        </form>
+      </div>
     </main>
   )
 }

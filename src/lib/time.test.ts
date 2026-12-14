@@ -32,6 +32,13 @@ describe('siteDayRange', () => {
     })
   })
 
+  it('makes the US DST-start day 23 hours long', () => {
+    expect(siteDayRange('2026-03-08', 'America/Los_Angeles')).toEqual({
+      fromUtc: Date.UTC(2026, 2, 8, 8),
+      toUtc: Date.UTC(2026, 2, 9, 7) - 1,
+    })
+  })
+
   it('matches the Figma cURL example (Tokyo)', () => {
     expect(siteDayRange('2025-12-10', 'Asia/Tokyo')).toEqual({
       fromUtc: 1765292400000,

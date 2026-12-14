@@ -10,6 +10,7 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
   const email = String(form.get('email') ?? '').trim()
   const password = String(form.get('password') ?? '')
   if (!email || !password) return { error: 'Enter your email and password', email }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address', email }
 
   let token: string | null
   try {

@@ -25,9 +25,6 @@ export const LogoutIcon = (p: P) => (
 export const BellIcon = (p: P) => (
   <svg {...base} {...p}><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16ZM10 21h4" /></svg>
 )
-export const MenuIcon = (p: P) => (
-  <svg {...base} {...p}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-)
 export const CloseIcon = (p: P) => (
   <svg {...base} {...p}><path d="M6 6l12 12M18 6 6 18" /></svg>
 )
