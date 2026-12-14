@@ -1,15 +1,16 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import type { Site } from '@/lib/kloudspot'
 import { parseView, viewHref } from '@/lib/view'
+import { AlertsDrawer, ConnectionStatus } from './Live'
 
 /**
  * Site name + its local clock, then the view controls. A client component: layouts don't
- * receive searchParams, and the controls react to input. `slot` holds live status and the bell.
+ * receive searchParams, and the controls react to input. Also holds live status and the alerts bell.
  */
-export function Header({ sites, slot }: { sites: Site[]; slot?: ReactNode }) {
+export function Header({ sites }: { sites: Site[] }) {
   const params = useSearchParams()
   const pathname = usePathname()
   const router = useRouter()
@@ -49,7 +50,8 @@ export function Header({ sites, slot }: { sites: Site[]; slot?: ReactNode }) {
             className="field h-9 w-auto"
           />
         </label>
-        {slot}
+        <ConnectionStatus />
+        <AlertsDrawer sites={sites} />
       </div>
     </header>
   )

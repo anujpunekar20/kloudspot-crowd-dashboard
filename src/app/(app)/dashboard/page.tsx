@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { unstable_rethrow } from 'next/navigation'
 import { DemographicsChart, DemographicsDonut, OccupancyChart } from '@/components/Charts'
+import { LiveOccupancyCard } from '@/components/Live'
 import { ChangeIndicator, MetricCard, MetricSkeleton } from '@/components/MetricCard'
 import { EmptyState, WidgetError } from '@/components/States'
 import { getDemographics, getDwell, getFootfall, getOccupancy, getSites, type DemographicsBucket } from '@/lib/kloudspot'
@@ -44,7 +45,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<'/dashboard
   return (
     <div className="flex flex-col gap-10">
       <section aria-label="Key metrics" className="grid border-y border-rule sm:grid-cols-3 sm:divide-x sm:divide-rule max-sm:divide-y max-sm:divide-rule">
-        <MetricCard label="Live occupancy" value="—" footer="Live updates arrive over the socket" muted />
+        <LiveOccupancyCard siteId={site.siteId} />
         <Suspense key={`f-${key}`} fallback={<MetricSkeleton />}><FootfallMetric {...ctx} /></Suspense>
         <Suspense key={`d-${key}`} fallback={<MetricSkeleton />}><DwellMetric {...ctx} /></Suspense>
       </section>
@@ -80,7 +81,7 @@ async function attempt<T>(p: Promise<T>): Promise<T | null> {
 
 async function FootfallMetric({ siteId, range, prev, isToday, dateLabel }: Ctx) {
   const r = await attempt(Promise.all([getFootfall(siteId, range), getFootfall(siteId, prev)]))
-  if (!r) return <WidgetError what="footfall" />
+  if (!r) return <WidgetError what="footfall" inStrip />
   const [now, before] = r
   return (
     <MetricCard
@@ -93,7 +94,7 @@ async function FootfallMetric({ siteId, range, prev, isToday, dateLabel }: Ctx) 
 
 async function DwellMetric({ siteId, range, prev, isToday, dateLabel }: Ctx) {
   const r = await attempt(Promise.all([getDwell(siteId, range), getDwell(siteId, prev)]))
-  if (!r) return <WidgetError what="dwell time" />
+  if (!r) return <WidgetError what="dwell time" inStrip />
   const [now, before] = r
   return (
     <MetricCard
