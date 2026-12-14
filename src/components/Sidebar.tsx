@@ -6,8 +6,8 @@ import { logoutAction } from '@/app/(app)/actions'
 import { EntriesIcon, LogoMark, LogoutIcon, OverviewIcon } from './Icons'
 
 const NAV = [
-  { href: '/dashboard', label: 'Overview', Icon: OverviewIcon },
-  { href: '/entries', label: 'Crowd Entries', Icon: EntriesIcon },
+  { href: '/dashboard', label: 'Overview', short: 'Overview', Icon: OverviewIcon },
+  { href: '/entries', label: 'Crowd Entries', short: 'Entries', Icon: EntriesIcon },
 ]
 
 /** Left rail on desktop, a compact top bar on small screens. Links keep site and date. */
@@ -33,7 +33,7 @@ export function Sidebar() {
       </Link>
 
       <ul className="flex gap-1 md:flex-col">
-        {NAV.map(({ href, label, Icon }) => {
+        {NAV.map(({ href, label, short, Icon }) => {
           const active = pathname.startsWith(href)
           return (
             <li key={href}>
@@ -46,7 +46,7 @@ export function Sidebar() {
               >
                 <Icon />
                 <span className="hidden sm:inline">{label}</span>
-                <span className="sr-only sm:hidden">{label}</span>
+                <span className="sm:hidden">{short}</span>
               </Link>
             </li>
           )

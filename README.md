@@ -2,7 +2,7 @@
 
 A dashboard for watching how busy a venue is: live occupancy, footfall and dwell time against the previous day, hourly occupancy and demographics, a paginated log of entries and exits, and real-time alerts. Built for Kloudspot's Frontend Software Engineer take-home, against their staging API.
 
-**Live demo:** _added after deploy_
+**Live demo:** https://kloudspot-crowd-dashboard-theta.vercel.app
 
 > **Seeing real data:** the staging API only has data for **13 to 30 October 2026**; other dates return zeros. After signing in, pick **Dubai Mall** and **20 Oct 2026**, or use the "Jump to latest data" link on an empty day.
 

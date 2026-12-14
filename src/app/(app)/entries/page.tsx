@@ -12,10 +12,14 @@ export const metadata: Metadata = { title: 'Crowd Entries · Crowd Management Sy
 const PAGE_SIZE = 10
 
 export default function EntriesRoute({ searchParams }: PageProps<'/entries'>) {
+  // The heading is static, so it shows immediately and survives an API failure.
   return (
-    <Suspense fallback={<TableSkeleton />}>
-      <Entries searchParams={searchParams} />
-    </Suspense>
+    <section aria-labelledby="entries-title" className="flex flex-col gap-6">
+      <h2 id="entries-title" className="text-lg font-semibold tracking-tight">Crowd entries</h2>
+      <Suspense fallback={<TableSkeleton />}>
+        <Entries searchParams={searchParams} />
+      </Suspense>
+    </section>
   )
 }
 
@@ -40,14 +44,11 @@ async function Entries({ searchParams }: { searchParams: PageProps<'/entries'>['
     .format(Date.parse(`${date}T00:00:00Z`))
 
   return (
-    <section aria-labelledby="entries-title" className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="entries-title" className="text-lg font-semibold tracking-tight">Crowd entries</h2>
-        <p className="text-sm text-ink-2">
-          {data.totalRecords.toLocaleString()} visits · {dateLabel}
-          {data.totalPages > 1 && <> · page {page} of {data.totalPages.toLocaleString()}</>}
-        </p>
-      </div>
+    <>
+      <p className="-mt-4 text-sm text-ink-2">
+        {data.totalRecords.toLocaleString()} visits · {dateLabel}
+        {data.totalPages > 1 && <> · page {page} of {data.totalPages.toLocaleString()}</>}
+      </p>
       {data.records.length === 0 ? (
         <EmptyState demoHref={demo && demo !== date ? viewHref('/entries', { siteId: site.siteId, date: demo }) : undefined} />
       ) : (
@@ -56,14 +57,14 @@ async function Entries({ searchParams }: { searchParams: PageProps<'/entries'>['
           <Pagination page={page} totalPages={data.totalPages} hrefFor={href} />
         </>
       )}
-    </section>
+    </>
   )
 }
 
 function TableSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading entries">
-      <div className="skeleton h-6 w-48" />
+      <div className="skeleton -mt-4 h-4 w-48" />
       <div className="divide-y divide-rule border-t border-rule-strong">
         {Array.from({ length: 10 }, (_, i) => (
           <div key={i} className="flex items-center gap-3 py-3">

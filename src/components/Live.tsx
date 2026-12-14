@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { Site } from '@/lib/kloudspot'
 import { liveCardState } from '@/realtime/card-state'
 import { siteTotal, type Alert } from '@/realtime/events'
@@ -49,7 +49,7 @@ function LiveDot() {
 export function ConnectionStatus() {
   const { status } = useRealtime()
   const [label, dot] =
-    status === 'connected' ? ['Live', 'bg-accent']
+    status === 'connected' ? ['Connected', 'bg-accent']
     : status === 'connecting' ? ['Connecting…', 'bg-ink-3']
     : ['Offline', 'bg-danger']
   return (
@@ -71,6 +71,9 @@ const SEVERITY: Record<Alert['severity'], string> = {
 export function AlertsDrawer({ sites }: { sites: Site[] }) {
   const { alerts, unread, markRead } = useRealtime()
   const dialog = useRef<HTMLDialogElement>(null)
+  const [filter, setFilter] = useState<Alert['severity'] | 'all'>('all')
+  const shown = filter === 'all' ? alerts : alerts.filter((a) => a.severity === filter)
+  const count = (f: typeof filter) => (f === 'all' ? alerts.length : alerts.filter((a) => a.severity === f).length)
   const siteOf = (id: string) => sites.find((s) => s.siteId === id)
 
   const open = () => {
@@ -113,6 +116,24 @@ export function AlertsDrawer({ sites }: { sites: Site[] }) {
             </button>
           </div>
 
+          {alerts.length > 0 && (
+            <div role="group" aria-label="Filter by severity" className="flex gap-1.5 border-b border-rule px-6 py-3">
+              {(['all', 'high', 'medium', 'low'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={filter === f}
+                  onClick={() => setFilter(f)}
+                  className={`h-8 rounded-md px-2.5 text-sm capitalize transition-colors ${
+                    filter === f ? 'bg-ink font-semibold text-paper' : 'text-ink-2 hover:bg-paper hover:text-ink'
+                  }`}
+                >
+                  {f} <span className={filter === f ? 'text-paper/70' : 'text-ink-3'}>{count(f)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
           {alerts.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center">
               <p className="font-medium">No alerts yet</p>
@@ -120,7 +141,7 @@ export function AlertsDrawer({ sites }: { sites: Site[] }) {
             </div>
           ) : (
             <ol className="flex-1 divide-y divide-rule overflow-y-auto">
-              {alerts.map((a) => (
+              {shown.map((a) => (
                 <li key={a.id} className="flex items-start gap-4 px-6 py-4">
                   <time className="w-12 shrink-0 pt-0.5 text-sm text-ink-2" dateTime={new Date(a.at).toISOString()}>
                     {/* the site's clock, like every other time on screen */}
