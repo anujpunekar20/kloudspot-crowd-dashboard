@@ -11,6 +11,12 @@ export function todayIn(timeZone: string, now: number = Date.now()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(now)
 }
 
+/** The current hour on the site's clock as "HH:00": the occupancy chart's LIVE marker. */
+export function hourIn(timeZone: string, now: number = Date.now()): string {
+  const h = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }).format(now)
+  return `${h}:00`
+}
+
 /** The day before a YYYY-MM-DD date. Pure calendar math in UTC, so no DST surprises. */
 export function previousDay(date: string): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10)

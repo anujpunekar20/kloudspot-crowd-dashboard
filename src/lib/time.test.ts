@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isValidDate, previousDay, siteDayRange, todayIn } from './time'
+import { hourIn, isValidDate, previousDay, siteDayRange, todayIn } from './time'
 
 describe('todayIn', () => {
   const nowIST10am = Date.UTC(2026, 11, 14, 4, 30) // 10:00 in India
@@ -53,5 +53,14 @@ describe('isValidDate', () => {
     expect(isValidDate('2026-13-45')).toBe(false)
     expect(isValidDate('2026-02-30')).toBe(false)
     expect(isValidDate('abc')).toBe(false)
+  })
+})
+
+describe('hourIn', () => {
+  it("is the current hour on the site's clock, as the chart's HH:00 label", () => {
+    const t = Date.UTC(2026, 11, 14, 4, 30) // 08:30 in Dubai, 10:00 in India
+    expect(hourIn('Asia/Dubai', t)).toBe('08:00')
+    expect(hourIn('Asia/Kolkata', t)).toBe('10:00')
+    expect(hourIn('UTC', Date.UTC(2026, 0, 1, 0, 5))).toBe('00:00')
   })
 })

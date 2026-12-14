@@ -4,9 +4,9 @@ import { unstable_rethrow } from 'next/navigation'
 import { DemographicsChart, DemographicsDonut, OccupancyChart } from '@/components/Charts'
 import { ChangeIndicator, MetricCard, MetricSkeleton } from '@/components/MetricCard'
 import { EmptyState, WidgetError } from '@/components/States'
-import { getDemographics, getDwell, getFootfall, getOccupancy, getSites } from '@/lib/kloudspot'
+import { getDemographics, getDwell, getFootfall, getOccupancy, getSites, type DemographicsBucket } from '@/lib/kloudspot'
 import { formatDwell, percentChange, timeOf } from '@/lib/format'
-import { previousDay, siteDayRange, todayIn, type DayRange } from '@/lib/time'
+import { hourIn, previousDay, siteDayRange, todayIn, type DayRange } from '@/lib/time'
 import { parseView, viewHref } from '@/lib/view'
 
 export const metadata: Metadata = { title: 'Overview · Crowd Management System' }
@@ -37,9 +37,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<'/dashboard
       .format(Date.parse(`${date}T00:00:00Z`)),
     demoHref: demo && demo !== date ? viewHref('/dashboard', { siteId: site.siteId, date: demo }) : undefined,
   }
-  const liveHour = isToday
-    ? `${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz }).format(Date.now())}:00`
-    : undefined
+  const liveHour = isToday ? hourIn(tz) : undefined
   // key: a new site or date remounts the boundaries, so skeletons show instead of stale numbers.
   const key = `${site.siteId}:${date}`
 
@@ -66,83 +64,85 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<'/dashboard
 
 // ---------- Widgets: each fetches its own data, catches its own errors ----------
 
-async function FootfallMetric({ siteId, range, prev, isToday, dateLabel }: Ctx) {
+/**
+ * Await a fetch, turning failure into null so the widget can show its own error.
+ * Rendering stays outside the try: React can't catch render errors there anyway.
+ * unstable_rethrow lets Next's own control-flow errors through, e.g. redirect('/session-expired').
+ */
+async function attempt<T>(p: Promise<T>): Promise<T | null> {
   try {
-    const [now, before] = await Promise.all([getFootfall(siteId, range), getFootfall(siteId, prev)])
-    return (
-      <MetricCard
-        label={isToday ? "Today's footfall" : `Footfall · ${dateLabel}`}
-        value={now.toLocaleString()}
-        footer={<ChangeIndicator percent={percentChange(now, before)} />}
-      />
-    )
+    return await p
   } catch (e) {
-    unstable_rethrow(e) // let redirect('/session-expired') through instead of showing an error
-    return <WidgetError what="footfall" />
+    unstable_rethrow(e)
+    return null
   }
+}
+
+async function FootfallMetric({ siteId, range, prev, isToday, dateLabel }: Ctx) {
+  const r = await attempt(Promise.all([getFootfall(siteId, range), getFootfall(siteId, prev)]))
+  if (!r) return <WidgetError what="footfall" />
+  const [now, before] = r
+  return (
+    <MetricCard
+      label={isToday ? "Today's footfall" : `Footfall · ${dateLabel}`}
+      value={now.toLocaleString()}
+      footer={<ChangeIndicator percent={percentChange(now, before)} />}
+    />
+  )
 }
 
 async function DwellMetric({ siteId, range, prev, isToday, dateLabel }: Ctx) {
-  try {
-    const [now, before] = await Promise.all([getDwell(siteId, range), getDwell(siteId, prev)])
-    return (
-      <MetricCard
-        label={isToday ? 'Avg dwell time today' : `Avg dwell time · ${dateLabel}`}
-        value={formatDwell(now)}
-        footer={<ChangeIndicator percent={percentChange(now, before)} />}
-      />
-    )
-  } catch (e) {
-    unstable_rethrow(e)
-    return <WidgetError what="dwell time" />
-  }
+  const r = await attempt(Promise.all([getDwell(siteId, range), getDwell(siteId, prev)]))
+  if (!r) return <WidgetError what="dwell time" />
+  const [now, before] = r
+  return (
+    <MetricCard
+      label={isToday ? 'Avg dwell time today' : `Avg dwell time · ${dateLabel}`}
+      value={formatDwell(now)}
+      footer={<ChangeIndicator percent={percentChange(now, before)} />}
+    />
+  )
 }
 
 async function OccupancyWidget({ siteId, range, demoHref, liveHour }: Ctx & { liveHour?: string }) {
-  try {
-    const buckets = await getOccupancy(siteId, range)
-    if (buckets.every((b) => b.avg === 0)) return <EmptyState demoHref={demoHref} />
-    const data = buckets.map((b) => ({ hour: timeOf(b.local), avg: Math.round(b.avg) }))
-    const peak = data.reduce((a, b) => (b.avg > a.avg ? b : a))
-    return (
-      <OccupancyChart
-        data={data}
-        liveHour={liveHour}
-        label={`Occupancy by hour. Peak of ${peak.avg.toLocaleString()} people at ${peak.hour}.`}
-      />
-    )
-  } catch (e) {
-    unstable_rethrow(e)
-    return <WidgetError what="occupancy" />
-  }
+  const buckets = await attempt(getOccupancy(siteId, range))
+  if (!buckets) return <WidgetError what="occupancy" />
+  if (buckets.every((b) => b.avg === 0)) return <EmptyState demoHref={demoHref} />
+  const data = buckets.map((b) => ({ hour: timeOf(b.local), avg: Math.round(b.avg) }))
+  const peak = data.reduce((a, b) => (b.avg > a.avg ? b : a))
+  return (
+    <OccupancyChart
+      data={data}
+      liveHour={liveHour}
+      label={`Occupancy by hour. Peak of ${peak.avg.toLocaleString()} people at ${peak.hour}.`}
+    />
+  )
 }
 
 async function DemographicsWidget({ siteId, range, demoHref, dateLabel }: Ctx) {
-  let content: ReactNode
-  try {
-    const buckets = await getDemographics(siteId, range)
-    const male = buckets.reduce((s, b) => s + b.male, 0)
-    const female = buckets.reduce((s, b) => s + b.female, 0)
-    if (male + female === 0) {
-      content = <EmptyState demoHref={demoHref} />
-    } else {
-      const data = buckets.map((b) => ({ hour: timeOf(b.local), male: b.male, female: b.female }))
-      const busiest = data.reduce((a, b) => (b.male + b.female > a.male + a.female ? b : a))
-      content = (
-        <div className="grid gap-10 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center">
-          <DemographicsDonut male={male} female={female} />
-          <DemographicsChart
-            data={data}
-            label={`Male and female visitors per hour. Busiest hour ${busiest.hour} with ${busiest.male} male and ${busiest.female} female.`}
-          />
-        </div>
-      )
-    }
-  } catch (e) {
-    unstable_rethrow(e)
-    content = <WidgetError what="demographics" />
-  }
-  return <Panel title="Demographics" note={`Visitors by gender · ${dateLabel}`}>{content}</Panel>
+  const buckets = await attempt(getDemographics(siteId, range))
+  return (
+    <Panel title="Demographics" note={`Visitors by gender · ${dateLabel}`}>
+      {buckets ? <Demographics buckets={buckets} demoHref={demoHref} /> : <WidgetError what="demographics" />}
+    </Panel>
+  )
+}
+
+function Demographics({ buckets, demoHref }: { buckets: DemographicsBucket[]; demoHref?: string }) {
+  const male = buckets.reduce((s, b) => s + b.male, 0)
+  const female = buckets.reduce((s, b) => s + b.female, 0)
+  if (male + female === 0) return <EmptyState demoHref={demoHref} />
+  const data = buckets.map((b) => ({ hour: timeOf(b.local), male: b.male, female: b.female }))
+  const busiest = data.reduce((a, b) => (b.male + b.female > a.male + a.female ? b : a))
+  return (
+    <div className="grid gap-10 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center">
+      <DemographicsDonut male={male} female={female} />
+      <DemographicsChart
+        data={data}
+        label={`Male and female visitors per hour. Busiest hour ${busiest.hour} with ${busiest.male} male and ${busiest.female} female.`}
+      />
+    </div>
+  )
 }
 
 // ---------- Layout pieces and skeletons ----------
