@@ -9,7 +9,8 @@ export function proxy(request: NextRequest) {
   if (!signedIn && pathname !== '/login') {
     return NextResponse.redirect(new URL('/login', request.url))
   }
-  if (signedIn && pathname === '/login') {
+  // '/' has no page of its own. Redirecting here, not in a page, means nothing has to render first.
+  if (signedIn && (pathname === '/login' || pathname === '/')) {
     return NextResponse.redirect(new URL('/dashboard', request.url))
   }
   return NextResponse.next()

@@ -1,5 +1,6 @@
 import 'server-only'
 import { cache } from 'react'
+import { io } from 'next/cache'
 import { redirect } from 'next/navigation'
 import type { DayRange } from './time'
 import { getToken } from './session'
@@ -33,6 +34,9 @@ export async function login(email: string, password: string): Promise<string | n
 export async function kfetch<T>(path: string, body?: unknown): Promise<T> {
   const token = await getToken()
   if (!token) redirect('/session-expired')
+  // Marks everything after an API call as request-time, so callers can safely read the clock ("today").
+  // The fetch alone isn't enough in dev: after a hot reload Next answers it from a cache.
+  await io()
   const res = await fetch(`${API}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers: {
