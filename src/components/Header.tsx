@@ -51,7 +51,7 @@ export function Header({ sites }: { sites: Site[] }) {
           />
         </label>
         <ConnectionStatus />
-        <AlertsDrawer sites={sites} />
+        <AlertsDrawer site={site} />
       </div>
     </header>
   )

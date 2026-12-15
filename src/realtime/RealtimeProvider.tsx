@@ -12,9 +12,10 @@ export type SocketStatus = 'connecting' | 'connected' | 'disconnected'
 type Realtime = {
   status: SocketStatus
   occupancy: OccupancyState
-  alerts: Alert[]
-  unread: number
-  markRead(): void
+  /** Keyed by siteId: the socket delivers every site's alerts, the UI shows the selected site's. */
+  alerts: Record<string, Alert[]>
+  unread: Record<string, number>
+  markRead(siteId: string): void
 }
 
 const RealtimeContext = createContext<Realtime | null>(null)
@@ -38,8 +39,8 @@ async function fetchToken(): Promise<string | null> {
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SocketStatus>('connecting')
   const [occupancy, setOccupancy] = useState<OccupancyState>({})
-  const [alerts, setAlerts] = useState<Alert[]>([])
-  const [unread, setUnread] = useState(0)
+  const [alerts, setAlerts] = useState<Record<string, Alert[]>>({})
+  const [unread, setUnread] = useState<Record<string, number>>({})
 
   useEffect(() => {
     let socket: ReturnType<typeof io> | null = null
@@ -83,8 +84,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       socket.on(ALERT_EVENT, (payload: unknown) => {
         const a = toAlert(payload)
         if (!a) return
-        setAlerts((list) => pushAlert(list, a))
-        setUnread((n) => Math.min(n + 1, 50))
+        setAlerts((s) => ({ ...s, [a.siteId]: pushAlert(s[a.siteId] ?? [], a) }))
+        setUnread((s) => ({ ...s, [a.siteId]: Math.min((s[a.siteId] ?? 0) + 1, 50) }))
       })
     }
 
@@ -95,7 +96,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const markRead = useCallback(() => setUnread(0), [])
+  const markRead = useCallback((siteId: string) => setUnread((s) => ({ ...s, [siteId]: 0 })), [])
 
   return (
     <RealtimeContext.Provider value={{ status, occupancy, alerts, unread, markRead }}>

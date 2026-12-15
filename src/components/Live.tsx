@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import type { Site } from '@/lib/kloudspot'
+import { timeIn } from '@/lib/time'
 import { liveCardState } from '@/realtime/card-state'
 import type { Alert } from '@/realtime/events'
 import { useRealtime } from '@/realtime/RealtimeProvider'
@@ -68,13 +69,16 @@ const SEVERITY: Record<Alert['severity'], string> = {
   low: 'bg-paper text-ink-2 ring-1 ring-rule-strong',
 }
 
-export function AlertsDrawer({ sites }: { sites: Site[] }) {
-  const { alerts, unread, markRead } = useRealtime()
+/** Alerts for the site selected in the header; the socket delivers every site's. */
+export function AlertsDrawer({ site }: { site: Site }) {
+  const realtime = useRealtime()
+  const alerts = realtime.alerts[site.siteId] ?? []
+  const unread = realtime.unread[site.siteId] ?? 0
+  const markRead = () => realtime.markRead(site.siteId)
   const dialog = useRef<HTMLDialogElement>(null)
   const [filter, setFilter] = useState<Alert['severity'] | 'all'>('all')
   const shown = filter === 'all' ? alerts : alerts.filter((a) => a.severity === filter)
   const count = (f: typeof filter) => (f === 'all' ? alerts.length : alerts.filter((a) => a.severity === f).length)
-  const siteOf = (id: string) => sites.find((s) => s.siteId === id)
 
   const open = () => {
     dialog.current?.showModal() // native modal: Esc closes, focus moves in, the page behind goes inert
@@ -100,17 +104,24 @@ export function AlertsDrawer({ sites }: { sites: Site[] }) {
       <dialog
         ref={dialog}
         aria-labelledby="alerts-title"
+        aria-describedby="alerts-scope"
+        onClose={markRead} // alerts that arrived while it was open have been seen
         onClick={(e) => e.target === dialog.current && dialog.current.close()} // click on the backdrop
         className="drawer m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-surface p-0 text-ink shadow-[-12px_0_32px_-12px_rgb(15_31_30/0.25)] backdrop:bg-ink/30"
       >
         <div className="flex h-full flex-col">
-          <div className="flex items-center justify-between border-b border-rule px-6 py-4">
-            <h2 id="alerts-title" className="text-lg font-semibold tracking-tight">Alerts</h2>
+          <div className="flex items-start justify-between gap-4 border-b border-rule px-6 py-4">
+            <div>
+              <h2 id="alerts-title" className="text-lg font-semibold tracking-tight">Alerts</h2>
+              <p id="alerts-scope" className="mt-0.5 text-sm text-ink-2">
+                Showing {site.name} only. Switch site to see others.
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => dialog.current?.close()}
               aria-label="Close alerts"
-              className="grid size-9 place-items-center rounded-md text-ink-2 hover:bg-paper hover:text-ink"
+              className="grid size-9 shrink-0 place-items-center rounded-md text-ink-2 hover:bg-paper hover:text-ink"
             >
               <CloseIcon />
             </button>
@@ -144,14 +155,13 @@ export function AlertsDrawer({ sites }: { sites: Site[] }) {
               {shown.map((a) => (
                 <li key={a.id} className="flex items-start gap-4 px-6 py-4">
                   <time className="w-12 shrink-0 pt-0.5 text-sm text-ink-2" dateTime={new Date(a.at).toISOString()}>
-                    {/* the site's clock, like every other time on screen */}
-                    {new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: siteOf(a.siteId)?.timezone }).format(a.at)}
+                    {timeIn(a.at, site.timezone)}
                   </time>
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">
                       {a.personName} {a.action === 'entry' ? 'entered' : 'exited'}
                     </p>
-                    <p className="truncate text-sm text-ink-2">{a.zoneName} · {siteOf(a.siteId)?.name ?? 'Unknown site'}</p>
+                    <p className="truncate text-sm text-ink-2">{a.zoneName}</p>
                   </div>
                   <span className={`rounded-sm px-2 py-0.5 text-xs font-semibold capitalize ${SEVERITY[a.severity]}`}>
                     {a.severity}
