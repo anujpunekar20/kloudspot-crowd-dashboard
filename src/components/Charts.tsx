@@ -6,8 +6,9 @@ import {
 } from 'recharts'
 
 // Charts get plain, already-shaped data from server components; no fetching here.
-export type OccupancyPoint = { hour: string; avg: number }
-export type DemographicsPoint = { hour: string; male: number; female: number }
+// null = an hour that hasn't happened yet: the line stops there instead of dropping to 0.
+export type OccupancyPoint = { hour: string; avg: number | null }
+export type DemographicsPoint = { hour: string; male: number | null; female: number | null }
 
 const SERIES_1 = 'var(--color-series-1)'
 const SERIES_2 = 'var(--color-series-2)'

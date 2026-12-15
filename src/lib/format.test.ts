@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatDuration, formatDwell, percentChange, timeOf } from './format'
+import { formatDate, formatDuration, formatDwell, percentChange, soFar, timeOf } from './format'
 
 describe('percentChange', () => {
   it('rounds the change against the previous value', () => {
@@ -38,5 +38,16 @@ describe('formatDate', () => {
   it('writes a calendar date out, whatever timezone the server is in', () => {
     expect(formatDate('2026-12-15')).toBe('15 Dec 2026')
     expect(formatDate('2026-01-01')).toBe('1 Jan 2026')
+  })
+})
+
+describe('soFar', () => {
+  it("keeps past hours and the current one, and blanks today's future hours", () => {
+    expect(soFar('13:00', 106.6, '14:00')).toBe(107)
+    expect(soFar('14:00', 121.2, '14:00')).toBe(121)
+    expect(soFar('15:00', 0, '14:00')).toBeNull()
+  })
+  it('keeps every hour of a past day, including real zeros', () => {
+    expect(soFar('23:00', 0)).toBe(0)
   })
 })

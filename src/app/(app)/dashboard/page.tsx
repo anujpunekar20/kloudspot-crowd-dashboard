@@ -6,13 +6,21 @@ import { LiveOccupancyCard } from '@/components/Live'
 import { ChangeIndicator, MetricCard, MetricSkeleton } from '@/components/MetricCard'
 import { EmptyState, WidgetError } from '@/components/States'
 import { getDemographics, getDwell, getFootfall, getOccupancy, getSites, type DemographicsBucket } from '@/lib/kloudspot'
-import { formatDwell, percentChange, timeOf } from '@/lib/format'
+import { formatDate, formatDwell, percentChange, soFar, timeOf } from '@/lib/format'
 import { hourIn, previousDay, siteDayRange, todayIn, type DayRange } from '@/lib/time'
 import { parseView, viewHref } from '@/lib/view'
 
 export const metadata: Metadata = { title: 'Overview · Crowd Management System' }
 
-type Ctx = { siteId: string; range: DayRange; prev: DayRange; isToday: boolean; dateLabel: string; demoHref?: string }
+type Ctx = {
+  siteId: string
+  range: DayRange
+  prev: DayRange
+  isToday: boolean
+  liveHour?: string // "14:00", only when viewing today
+  dateLabel: string
+  demoHref?: string
+}
 
 export default function DashboardPage({ searchParams }: PageProps<'/dashboard'>) {
   // searchParams and the cookie are per-request, so everything below streams in behind Suspense.
@@ -34,11 +42,10 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<'/dashboard
     range: siteDayRange(date, tz),
     prev: siteDayRange(previousDay(date), tz),
     isToday,
-    dateLabel: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-      .format(Date.parse(`${date}T00:00:00Z`)),
+    liveHour: isToday ? hourIn(tz) : undefined,
+    dateLabel: formatDate(date),
     demoHref: demo && demo !== date ? viewHref('/dashboard', { siteId: site.siteId, date: demo }) : undefined,
   }
-  const liveHour = isToday ? hourIn(tz) : undefined
   // key: a new site or date remounts the boundaries, so skeletons show instead of stale numbers.
   const key = `${site.siteId}:${date}`
 
@@ -52,7 +59,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<'/dashboard
 
       <Panel title="Occupancy" note={`Average people inside, per hour · ${ctx.dateLabel}`}>
         <Suspense key={`o-${key}`} fallback={<ChartSkeleton className="h-72" />}>
-          <OccupancyWidget {...ctx} liveHour={liveHour} />
+          <OccupancyWidget {...ctx} />
         </Suspense>
       </Panel>
 
@@ -105,44 +112,51 @@ async function DwellMetric({ siteId, range, prev, isToday, dateLabel }: Ctx) {
   )
 }
 
-async function OccupancyWidget({ siteId, range, demoHref, liveHour }: Ctx & { liveHour?: string }) {
+async function OccupancyWidget({ siteId, range, demoHref, liveHour }: Ctx) {
   const buckets = await attempt(getOccupancy(siteId, range))
   if (!buckets) return <WidgetError what="occupancy" />
   if (buckets.every((b) => b.avg === 0)) return <EmptyState demoHref={demoHref} />
-  const data = buckets.map((b) => ({ hour: timeOf(b.local), avg: Math.round(b.avg) }))
-  const peak = data.reduce((a, b) => (b.avg > a.avg ? b : a))
+  const data = buckets.map((b) => ({ hour: timeOf(b.local), avg: soFar(timeOf(b.local), b.avg, liveHour) }))
+  const peak = buckets.reduce((a, b) => (b.avg > a.avg ? b : a))
   return (
     <OccupancyChart
       data={data}
       liveHour={liveHour}
-      label={`Occupancy by hour. Peak of ${peak.avg.toLocaleString()} people at ${peak.hour}.`}
+      label={`Occupancy by hour. Peak of ${Math.round(peak.avg).toLocaleString()} people at ${timeOf(peak.local)}.`}
     />
   )
 }
 
-async function DemographicsWidget({ siteId, range, demoHref, dateLabel }: Ctx) {
+async function DemographicsWidget({ siteId, range, demoHref, liveHour, dateLabel }: Ctx) {
   const buckets = await attempt(getDemographics(siteId, range))
   return (
     <Panel title="Demographics" note={`Average people inside by gender, per hour · ${dateLabel}`}>
-      {buckets ? <Demographics buckets={buckets} demoHref={demoHref} /> : <WidgetError what="demographics" />}
+      {buckets ? <Demographics buckets={buckets} demoHref={demoHref} liveHour={liveHour} /> : <WidgetError what="demographics" />}
     </Panel>
   )
 }
 
-function Demographics({ buckets, demoHref }: { buckets: DemographicsBucket[]; demoHref?: string }) {
+function Demographics({ buckets, demoHref, liveHour }: {
+  buckets: DemographicsBucket[]
+  demoHref?: string
+  liveHour?: string
+}) {
   // Each bucket is that hour's average occupancy split by gender, not a visitor count. The sums are
   // only good for the day's male/female share; never show them as a number of people.
   const male = buckets.reduce((s, b) => s + b.male, 0)
   const female = buckets.reduce((s, b) => s + b.female, 0)
   if (male + female === 0) return <EmptyState demoHref={demoHref} />
-  const data = buckets.map((b) => ({ hour: timeOf(b.local), male: Math.round(b.male), female: Math.round(b.female) }))
-  const busiest = data.reduce((a, b) => (b.male + b.female > a.male + a.female ? b : a))
+  const data = buckets.map((b) => {
+    const hour = timeOf(b.local)
+    return { hour, male: soFar(hour, b.male, liveHour), female: soFar(hour, b.female, liveHour) }
+  })
+  const busiest = buckets.reduce((a, b) => (b.male + b.female > a.male + a.female ? b : a))
   return (
     <div className="grid gap-10 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center">
       <DemographicsDonut male={male} female={female} />
       <DemographicsChart
         data={data}
-        label={`Average men and women inside, per hour. Busiest hour ${busiest.hour} with ${busiest.male} male and ${busiest.female} female.`}
+        label={`Average men and women inside, per hour. Busiest hour ${timeOf(busiest.local)} with ${Math.round(busiest.male)} male and ${Math.round(busiest.female)} female.`}
       />
     </div>
   )

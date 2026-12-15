@@ -35,3 +35,11 @@ export function formatDate(date: string): string {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
     .format(Date.parse(`${date}T00:00:00Z`))
 }
+
+/**
+ * A chart value, or null for an hour that hasn't happened yet. The API sends 0 for those, which
+ * would draw today's line crashing to an empty building right after the LIVE marker.
+ */
+export function soFar(hour: string, value: number, liveHour?: string): number | null {
+  return liveHour && hour > liveHour ? null : Math.round(value)
+}
