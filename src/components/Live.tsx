@@ -147,7 +147,7 @@ export function AlertsDrawer({ site }: { site: Site }) {
 
           {alerts.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center">
-              <p className="font-medium">No alerts yet</p>
+              <p className="font-medium">{realtime.status === 'connected' ? 'No alerts yet' : 'Connecting to live alerts…'}</p>
               <p className="text-sm text-ink-2">Entries and exits flagged by zone appear here as they happen.</p>
             </div>
           ) : (

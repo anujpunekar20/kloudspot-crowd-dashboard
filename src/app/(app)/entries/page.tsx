@@ -4,7 +4,7 @@ import { redirect, unstable_rethrow } from 'next/navigation'
 import { EntriesTable, Pagination } from '@/components/EntriesTable'
 import { EmptyState, WidgetError } from '@/components/States'
 import { formatDate } from '@/lib/format'
-import { getEntries, getSites, type EntriesPage } from '@/lib/kloudspot'
+import { getEntries, getSites, type EntriesPage, type Site } from '@/lib/kloudspot'
 import { siteDayRange } from '@/lib/time'
 import { parseView, viewHref } from '@/lib/view'
 
@@ -27,6 +27,16 @@ export default function EntriesRoute({ searchParams }: PageProps<'/entries'>) {
 async function Entries({ searchParams }: { searchParams: PageProps<'/entries'>['searchParams'] }) {
   const [params, sites] = await Promise.all([searchParams, getSites()])
   const { site, date, page } = parseView(params, sites)
+  // key: a new site or date remounts the boundary, so the skeleton replaces another site's rows.
+  // The page number is left out on purpose: paging keeps the current rows, dimmed, until the next arrive.
+  return (
+    <Suspense key={`${site.siteId}:${date}`} fallback={<TableSkeleton />}>
+      <EntriesResult site={site} date={date} page={page} />
+    </Suspense>
+  )
+}
+
+async function EntriesResult({ site, date, page }: { site: Site; date: string; page: number }) {
   const href = (p: number) => viewHref('/entries', { siteId: site.siteId, date, page: p })
 
   // Only one page of rows ever crosses the network: the API paginates, we never fetch all 7,000+.
@@ -51,10 +61,13 @@ async function Entries({ searchParams }: { searchParams: PageProps<'/entries'>['
       {data.records.length === 0 ? (
         <EmptyState demoHref={demo && demo !== date ? viewHref('/entries', { siteId: site.siteId, date: demo }) : undefined} />
       ) : (
-        <>
-          <EntriesTable records={data.records} timeZone={site.timezone} />
+        // While a page link is pending (see PageLink), the rows it will replace are dimmed.
+        <div className="group/entries flex flex-col gap-6">
+          <div className="transition-opacity group-has-[[data-pending]]/entries:opacity-50">
+            <EntriesTable records={data.records} timeZone={site.timezone} />
+          </div>
           <Pagination page={page} totalPages={data.totalPages} hrefFor={href} />
-        </>
+        </div>
       )}
     </>
   )

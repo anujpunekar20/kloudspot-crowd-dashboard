@@ -13,11 +13,12 @@ export default function AppLayout({ children }: LayoutProps<'/'>) {
         <Suspense fallback={<div className="h-[53px] border-b border-rule bg-surface md:h-dvh md:w-56 md:border-r" />}>
           <Sidebar />
         </Suspense>
-        <div className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:px-10">
+        <div className="group/view min-w-0 flex-1 px-4 py-6 sm:px-8 lg:px-10">
           <Suspense fallback={<HeaderSkeleton />}>
             <SiteHeader />
           </Suspense>
-          <main className="mt-8">{children}</main>
+          {/* Dimmed while the header loads another site or date: what is shown belongs to the old one. */}
+          <main className="mt-8 transition-opacity group-has-[header[data-pending]]/view:opacity-50">{children}</main>
         </div>
       </div>
     </RealtimeProvider>

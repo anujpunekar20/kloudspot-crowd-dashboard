@@ -1,6 +1,7 @@
 'use client'
 
 import { logoutAction } from '@/app/(app)/actions'
+import { SubmitButton } from '@/components/States'
 
 /**
  * Last-resort boundary for anything the per-widget error states don't catch: the site list
@@ -22,7 +23,7 @@ export default function Error({ retry }: { error: unknown; retry: () => void }) 
         {/* This boundary replaces the app shell (and its Log out), and proxy.ts bounces /login
             while the cookie exists, so without this a persistent failure has no way out. */}
         <form action={logoutAction}>
-          <button type="submit" className="btn-quiet">Log out</button>
+          <SubmitButton className="btn-quiet" pendingChildren="Logging out…">Log out</SubmitButton>
         </form>
       </div>
     </main>

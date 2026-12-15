@@ -1,9 +1,9 @@
-import Link from 'next/link'
 import type { EntryRecord } from '@/lib/kloudspot'
 import { formatDuration } from '@/lib/format'
 import { pageWindow } from '@/lib/pages'
 import { timeIn } from '@/lib/time'
 import { ChevronLeftIcon, ChevronRightIcon } from './Icons'
+import { PageLink } from './PageLink'
 
 const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')
@@ -62,7 +62,7 @@ export function Pagination({ page, totalPages, hrefFor }: {
   return (
     <nav aria-label="Pagination" className="flex items-center justify-center gap-1">
       {page > 1
-        ? <Link href={hrefFor(page - 1)} className={edge} aria-label="Previous page"><ChevronLeftIcon /></Link>
+        ? <PageLink href={hrefFor(page - 1)} className={edge} aria-label="Previous page"><ChevronLeftIcon /></PageLink>
         : <span className={disabled} aria-hidden><ChevronLeftIcon /></span>}
       <ol className="flex items-center gap-1">
         {pageWindow(page, totalPages).map((p, i) =>
@@ -70,7 +70,7 @@ export function Pagination({ page, totalPages, hrefFor }: {
             <li key={`gap-${i}`} aria-hidden className="w-6 text-center text-ink-3">…</li>
           ) : (
             <li key={p}>
-              <Link
+              <PageLink
                 href={hrefFor(p)}
                 aria-current={p === page ? 'page' : undefined}
                 aria-label={`Page ${p}`}
@@ -79,13 +79,13 @@ export function Pagination({ page, totalPages, hrefFor }: {
                 }`}
               >
                 {p}
-              </Link>
+              </PageLink>
             </li>
           ),
         )}
       </ol>
       {page < totalPages
-        ? <Link href={hrefFor(page + 1)} className={edge} aria-label="Next page"><ChevronRightIcon /></Link>
+        ? <PageLink href={hrefFor(page + 1)} className={edge} aria-label="Next page"><ChevronRightIcon /></PageLink>
         : <span className={disabled} aria-hidden><ChevronRightIcon /></span>}
     </nav>
   )

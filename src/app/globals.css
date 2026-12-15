@@ -62,7 +62,8 @@ body {
   }
   .btn-quiet {
     @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-rule-strong
-      bg-surface px-3 text-sm font-medium text-ink transition-colors hover:border-ink-3;
+      bg-surface px-3 text-sm font-medium text-ink transition-colors hover:border-ink-3
+      disabled:cursor-not-allowed disabled:opacity-60;
   }
   .skeleton {
     @apply animate-pulse rounded-sm bg-rule/70;

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useOptimistic, useState, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import type { Site } from '@/lib/kloudspot'
 import { parseView, viewHref } from '@/lib/view'
@@ -16,11 +16,20 @@ export function Header({ sites }: { sites: Site[] }) {
   const router = useRouter()
   const { site, date } = parseView(Object.fromEntries(params), sites)
 
+  // The URL only changes once the server answers. Until then the pickers show the new choice, and
+  // `data-pending` dims the old data (see the (app) layout), so a slow API never looks like a dead click.
+  const [pending, startTransition] = useTransition()
+  const [picked, setPicked] = useOptimistic({ siteId: site.siteId, date })
+
   // Changing site or date starts over at page 1 (old page numbers mean nothing in a new view).
-  const go = (siteId: string, d: string) => router.push(viewHref(pathname, { siteId, date: d }))
+  const go = (next: { siteId: string; date: string }) =>
+    startTransition(() => {
+      setPicked(next)
+      router.push(viewHref(pathname, next))
+    })
 
   return (
-    <header className="flex flex-wrap items-end gap-x-6 gap-y-4 border-b border-rule pb-5">
+    <header data-pending={pending || undefined} className="flex flex-wrap items-end gap-x-6 gap-y-4 border-b border-rule pb-5">
       <div className="mr-auto min-w-0">
         <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{site.name}</h1>
         <p className="mt-1 text-sm text-ink-2">
@@ -32,8 +41,8 @@ export function Header({ sites }: { sites: Site[] }) {
         <label className="flex flex-col gap-1 text-xs font-medium text-ink-2">
           Site
           <select
-            value={site.siteId}
-            onChange={(e) => go(e.target.value, date)}
+            value={picked.siteId}
+            onChange={(e) => go({ ...picked, siteId: e.target.value })}
             className="field h-9 w-auto min-w-44 pr-8"
           >
             {sites.map((s) => (
@@ -45,11 +54,12 @@ export function Header({ sites }: { sites: Site[] }) {
           Date
           <input
             type="date"
-            value={date}
-            onChange={(e) => e.target.value && go(site.siteId, e.target.value)}
+            value={picked.date}
+            onChange={(e) => e.target.value && go({ ...picked, date: e.target.value })}
             className="field h-9 w-auto"
           />
         </label>
+        <span role="status" className="sr-only">{pending ? 'Loading the new view' : ''}</span>
         <ConnectionStatus />
         <AlertsDrawer site={site} />
       </div>
