@@ -26,9 +26,13 @@ export function useRealtime(): Realtime {
   return ctx
 }
 
+const RETRY_MS = 5_000
+
+/** The JWT, or null when our server says we're signed out. Throws on anything else (network, 5xx). */
 async function fetchToken(): Promise<string | null> {
   const res = await fetch('/api/socket-token', { cache: 'no-store' })
-  if (!res.ok) return null
+  if (res.status === 401) return null
+  if (!res.ok) throw new Error(`socket-token ${res.status}`)
   return (await res.json()).token
 }
 
@@ -46,31 +50,53 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     let socket: ReturnType<typeof io> | null = null
     let cancelled = false
     let retriedAuth = false
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
 
     // A full navigation on purpose: /session-expired is a route handler that clears the cookie.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     const toLogin = () => window.location.assign('/session-expired')
 
+    const retryLater = () => {
+      clearTimeout(retryTimer)
+      retryTimer = setTimeout(connect, RETRY_MS)
+    }
+
+    // First connection, and every reconnection that needs a fresh token.
     async function connect() {
       // The token lives only in this closure: not in state, storage, a cookie JS can read, or a URL.
-      const token = await fetchToken()
+      let token: string | null
+      try {
+        token = await fetchToken()
+      } catch {
+        if (cancelled) return
+        setStatus('disconnected')
+        return retryLater() // our server hiccuped; that's no reason to sign anyone out
+      }
       if (cancelled) return
       if (!token) return toLogin()
 
+      if (socket) {
+        socket.auth = { token }
+        socket.connect()
+        return
+      }
       socket = io(process.env.NEXT_PUBLIC_SOCKET_URL, { auth: { token }, transports: ['websocket', 'polling'] })
-      socket.on('connect', () => setStatus('connected'))
-      socket.on('disconnect', () => setStatus('disconnected'))
-      socket.on('connect_error', async (err) => {
+      socket.on('connect', () => {
+        setStatus('connected')
+        retriedAuth = false // a long shift outlives several tokens; each expiry gets its own retry
+      })
+      socket.on('disconnect', (reason) => {
+        setStatus('disconnected')
+        // Socket.IO reconnects by itself after a network drop, but not when the server hangs up.
+        if (reason === 'io server disconnect') retryLater()
+      })
+      socket.on('connect_error', (err) => {
         setStatus('disconnected')
         // Kloudspot rejects a missing/expired JWT with "Authentication error". The JWT lasts an
         // hour, so fetch a fresh one once; if the server says we're signed out, go to login.
         if (/auth/i.test(err.message) && !retriedAuth) {
           retriedAuth = true
-          const fresh = await fetchToken()
-          if (cancelled) return
-          if (!fresh) return toLogin()
-          socket!.auth = { token: fresh }
-          socket!.connect()
+          connect()
         }
       })
       if (process.env.NODE_ENV === 'development') {
@@ -92,6 +118,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     connect()
     return () => {
       cancelled = true
+      clearTimeout(retryTimer)
       socket?.disconnect()
     }
   }, [])

@@ -85,22 +85,22 @@ export const getSites = cache(() => kfetch<Site[]>('/api/sites'))
 
 const range = (siteId: string, r: DayRange) => ({ siteId, fromUtc: r.fromUtc, toUtc: r.toUtc })
 
-// A finished day's analytics never change, so keep them in server memory. Today's are always fetched.
+// A finished day's analytics rarely change, so keep them in server memory. Today's are always fetched,
+// and a day gets two hours after its midnight for late events to arrive.
 // Safe to share between users: the data is per site, not per user, and every request has already
-// passed getSites() with its own token before a widget asks for analytics.
-// ponytail: unbounded-ish Map per server instance (capped at 500); a shared cache (Redis/KV) if it ever matters.
-const pastDays = new Map<string, Promise<unknown>>()
-function analytics<T>(path: string, body: { toUtc: number }): Promise<T> {
-  if (body.toUtc >= Date.now()) return kfetch<T>(path, body)
+// passed getSites() with its own token before a widget asks for analytics. Only finished results are
+// stored, never a pending request: one user's expired session must not redirect another user.
+// Per server instance and capped at 500 entries; move to a shared cache (Redis) if that stops being enough.
+const SETTLE_MS = 2 * 3_600_000
+const pastDays = new Map<string, unknown>()
+async function analytics<T>(path: string, body: { toUtc: number }): Promise<T> {
+  if (body.toUtc + SETTLE_MS >= Date.now()) return kfetch<T>(path, body)
   const key = path + JSON.stringify(body)
-  let hit = pastDays.get(key) as Promise<T> | undefined
-  if (!hit) {
-    if (pastDays.size >= 500) pastDays.delete(pastDays.keys().next().value!)
-    hit = kfetch<T>(path, body)
-    hit.catch(() => pastDays.delete(key)) // never cache a failure
-    pastDays.set(key, hit)
-  }
-  return hit
+  if (pastDays.has(key)) return pastDays.get(key) as T
+  const data = await kfetch<T>(path, body)
+  if (pastDays.size >= 500) pastDays.delete(pastDays.keys().next().value!) // oldest first
+  pastDays.set(key, data)
+  return data
 }
 
 export async function getFootfall(siteId: string, r: DayRange): Promise<number> {

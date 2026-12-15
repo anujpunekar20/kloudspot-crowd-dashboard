@@ -10,7 +10,7 @@ export function WidgetError({ what, inStrip }: { what: string; inStrip?: boolean
   const [pending, startTransition] = useTransition()
   return (
     <div role="alert" className={`flex h-full min-h-36 flex-col items-start justify-center gap-3 py-5 ${inStrip ? 'sm:px-6' : ''}`}>
-      <p className="text-sm text-ink-2">Couldn’t load {what}. The analytics server didn’t answer in time.</p>
+      <p className="text-sm text-ink-2">Couldn’t load {what}. The analytics server didn’t respond as expected.</p>
       <button
         type="button"
         className="btn-quiet"
