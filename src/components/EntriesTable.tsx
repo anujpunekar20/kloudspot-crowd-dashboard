@@ -11,7 +11,8 @@ const initials = (name: string) =>
 /** Timetable-style rows: hairline rules, times on the site's clock, '--' while someone is still inside. */
 export function EntriesTable({ records, timeZone }: { records: EntryRecord[]; timeZone: string }) {
   return (
-    <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    // relative: keeps the absolutely positioned sr-only text inside this scroller, not widening the page on phones.
+    <div className="relative -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <table className="w-full min-w-[640px] text-left text-sm">
         <thead>
           <tr className="border-b border-rule-strong text-ink-2">
