@@ -60,10 +60,10 @@ export function DemographicsDonut({ male, female }: { male: number; female: numb
   return (
     <div
       role="img"
-      aria-label={`${pct(male)}% male, ${pct(female)}% female, of ${total.toLocaleString()} visitors`}
+      aria-label={`${pct(male)}% male, ${pct(female)}% female, of the people inside over the day`}
       className="flex items-center gap-6"
     >
-      <div className="relative size-40 shrink-0">
+      <div className="size-40 shrink-0">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie data={parts} dataKey="value" innerRadius="68%" outerRadius="100%" stroke="var(--color-surface)" strokeWidth={2} startAngle={90} endAngle={-270} isAnimationActive={false}>
@@ -71,10 +71,6 @@ export function DemographicsDonut({ male, female }: { male: number; female: numb
             </Pie>
           </PieChart>
         </ResponsiveContainer>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-xl font-semibold">{total.toLocaleString()}</span>
-          <span className="text-xs text-ink-2">visitors</span>
-        </div>
       </div>
       <dl className="flex flex-col gap-3 text-sm">
         {parts.map((p) => (
@@ -89,7 +85,7 @@ export function DemographicsDonut({ male, female }: { male: number; female: numb
   )
 }
 
-/** Male and female visitors per hour. Two series: legend above, no number on every point. */
+/** Average men and women inside, per hour. Two series: legend above, no number on every point. */
 export function DemographicsChart({ data, label }: { data: DemographicsPoint[]; label: string }) {
   return (
     <div>

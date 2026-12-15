@@ -123,24 +123,26 @@ async function OccupancyWidget({ siteId, range, demoHref, liveHour }: Ctx & { li
 async function DemographicsWidget({ siteId, range, demoHref, dateLabel }: Ctx) {
   const buckets = await attempt(getDemographics(siteId, range))
   return (
-    <Panel title="Demographics" note={`Visitors by gender · ${dateLabel}`}>
+    <Panel title="Demographics" note={`Average people inside by gender, per hour · ${dateLabel}`}>
       {buckets ? <Demographics buckets={buckets} demoHref={demoHref} /> : <WidgetError what="demographics" />}
     </Panel>
   )
 }
 
 function Demographics({ buckets, demoHref }: { buckets: DemographicsBucket[]; demoHref?: string }) {
+  // Each bucket is that hour's average occupancy split by gender, not a visitor count. The sums are
+  // only good for the day's male/female share; never show them as a number of people.
   const male = buckets.reduce((s, b) => s + b.male, 0)
   const female = buckets.reduce((s, b) => s + b.female, 0)
   if (male + female === 0) return <EmptyState demoHref={demoHref} />
-  const data = buckets.map((b) => ({ hour: timeOf(b.local), male: b.male, female: b.female }))
+  const data = buckets.map((b) => ({ hour: timeOf(b.local), male: Math.round(b.male), female: Math.round(b.female) }))
   const busiest = data.reduce((a, b) => (b.male + b.female > a.male + a.female ? b : a))
   return (
     <div className="grid gap-10 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center">
       <DemographicsDonut male={male} female={female} />
       <DemographicsChart
         data={data}
-        label={`Male and female visitors per hour. Busiest hour ${busiest.hour} with ${busiest.male} male and ${busiest.female} female.`}
+        label={`Average men and women inside, per hour. Busiest hour ${busiest.hour} with ${busiest.male} male and ${busiest.female} female.`}
       />
     </div>
   )
