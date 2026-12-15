@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { redirect, unstable_rethrow } from 'next/navigation'
 import { EntriesTable, Pagination } from '@/components/EntriesTable'
 import { EmptyState, WidgetError } from '@/components/States'
+import { formatDate } from '@/lib/format'
 import { getEntries, getSites, type EntriesPage } from '@/lib/kloudspot'
 import { siteDayRange } from '@/lib/time'
 import { parseView, viewHref } from '@/lib/view'
@@ -40,20 +41,18 @@ async function Entries({ searchParams }: { searchParams: PageProps<'/entries'>['
   if (data.totalPages > 0 && page > data.totalPages) redirect(href(data.totalPages))
 
   const demo = process.env.DEMO_DATE
-  const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-    .format(Date.parse(`${date}T00:00:00Z`))
 
   return (
     <>
       <p className="-mt-4 text-sm text-ink-2">
-        {data.totalRecords.toLocaleString()} visits · {dateLabel}
+        {data.totalRecords.toLocaleString()} visits · {formatDate(date)}
         {data.totalPages > 1 && <> · page {page} of {data.totalPages.toLocaleString()}</>}
       </p>
       {data.records.length === 0 ? (
         <EmptyState demoHref={demo && demo !== date ? viewHref('/entries', { siteId: site.siteId, date: demo }) : undefined} />
       ) : (
         <>
-          <EntriesTable records={data.records} />
+          <EntriesTable records={data.records} timeZone={site.timezone} />
           <Pagination page={page} totalPages={data.totalPages} hrefFor={href} />
         </>
       )}

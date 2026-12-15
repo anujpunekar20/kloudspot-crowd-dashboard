@@ -11,10 +11,15 @@ export function todayIn(timeZone: string, now: number = Date.now()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(now)
 }
 
-/** The current hour on the site's clock as "HH:00": the occupancy chart's LIVE marker. */
+/** An instant on the site's clock: "14:37". null (person still inside) -> "--". */
+export function timeIn(utc: number | null, timeZone: string): string {
+  if (utc === null) return '--'
+  return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(utc)
+}
+
+/** The current hour on the site's clock as "HH:00": the charts' LIVE marker. */
 export function hourIn(timeZone: string, now: number = Date.now()): string {
-  const h = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }).format(now)
-  return `${h}:00`
+  return `${timeIn(now, timeZone).slice(0, 2)}:00`
 }
 
 /** The day before a YYYY-MM-DD date. Pure calendar math in UTC, so no DST surprises. */

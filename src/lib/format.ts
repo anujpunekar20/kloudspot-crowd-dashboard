@@ -22,7 +22,16 @@ export function formatDuration(minutes: number | null): string {
   return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`
 }
 
-/** "30/10/2026 19:36:04" -> "19:36". The API already localized it to the site's timezone. */
-export function timeOf(local: string | null): string {
-  return local ? local.slice(11, 16) : '--'
+/**
+ * "30/10/2026 19:00:00" -> "19:00", for chart buckets, whose `local` really is the site's time.
+ * Not for entry records: their `entryLocal` is UTC despite its name. Use timeIn(entryUtc, timeZone).
+ */
+export function timeOf(local: string): string {
+  return local.slice(11, 16)
+}
+
+/** "2026-12-15" -> "15 Dec 2026". Formatted as UTC so the server's own timezone can't shift the day. */
+export function formatDate(date: string): string {
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    .format(Date.parse(`${date}T00:00:00Z`))
 }

@@ -65,10 +65,9 @@ export type EntryRecord = {
   zoneId: string
   zoneName: string
   severity: Severity
+  // The API also sends entryLocal/exitLocal, but they hold UTC, not the site's time. Left out so nobody uses them.
   entryUtc: number
-  entryLocal: string
   exitUtc: number | null // null while the person is still inside
-  exitLocal: string | null
   dwellMinutes: number | null
 }
 export type EntriesPage = {

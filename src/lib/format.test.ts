@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDuration, formatDwell, percentChange, timeOf } from './format'
+import { formatDate, formatDuration, formatDwell, percentChange, timeOf } from './format'
 
 describe('percentChange', () => {
   it('rounds the change against the previous value', () => {
@@ -29,8 +29,14 @@ describe('formatDuration', () => {
 })
 
 describe('timeOf', () => {
-  it('takes HH:MM out of the API local string', () => {
-    expect(timeOf('30/10/2026 19:36:04')).toBe('19:36')
-    expect(timeOf(null)).toBe('--')
+  it('takes HH:MM out of a chart bucket\'s local string', () => {
+    expect(timeOf('30/10/2026 19:00:00')).toBe('19:00')
+  })
+})
+
+describe('formatDate', () => {
+  it('writes a calendar date out, whatever timezone the server is in', () => {
+    expect(formatDate('2026-12-15')).toBe('15 Dec 2026')
+    expect(formatDate('2026-01-01')).toBe('1 Jan 2026')
   })
 })

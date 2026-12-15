@@ -1,14 +1,15 @@
 import Link from 'next/link'
 import type { EntryRecord } from '@/lib/kloudspot'
-import { formatDuration, timeOf } from '@/lib/format'
+import { formatDuration } from '@/lib/format'
 import { pageWindow } from '@/lib/pages'
+import { timeIn } from '@/lib/time'
 import { ChevronLeftIcon, ChevronRightIcon } from './Icons'
 
 const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')
 
-/** Timetable-style rows: hairline rules, tabular times, '--' while someone is still inside. */
-export function EntriesTable({ records }: { records: EntryRecord[] }) {
+/** Timetable-style rows: hairline rules, times on the site's clock, '--' while someone is still inside. */
+export function EntriesTable({ records, timeZone }: { records: EntryRecord[]; timeZone: string }) {
   return (
     <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <table className="w-full min-w-[640px] text-left text-sm">
@@ -35,8 +36,8 @@ export function EntriesTable({ records }: { records: EntryRecord[] }) {
               </td>
               <td className="py-3 pr-4 capitalize text-ink-2">{r.gender}</td>
               <td className="py-3 pr-4 text-ink-2">{r.zoneName.replace(/\s+(HIGH|MEDIUM|LOW)\s+Zone$/i, (_, l: string) => ` · ${l.toLowerCase()}`)}</td>
-              <td className="py-3 pr-4 text-right">{timeOf(r.entryLocal)}</td>
-              <td className={`py-3 pr-4 text-right ${r.exitLocal ? '' : 'text-ink-3'}`}>{timeOf(r.exitLocal)}</td>
+              <td className="py-3 pr-4 text-right">{timeIn(r.entryUtc, timeZone)}</td>
+              <td className={`py-3 pr-4 text-right ${r.exitUtc === null ? 'text-ink-3' : ''}`}>{timeIn(r.exitUtc, timeZone)}</td>
               <td className={`py-3 text-right ${r.dwellMinutes == null ? 'text-ink-3' : ''}`}>
                 {formatDuration(r.dwellMinutes)}
                 {r.dwellMinutes == null && <span className="sr-only"> (still inside)</span>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hourIn, isValidDate, previousDay, siteDayRange, todayIn } from './time'
+import { hourIn, isValidDate, previousDay, siteDayRange, timeIn, todayIn } from './time'
 
 describe('todayIn', () => {
   const nowIST10am = Date.UTC(2026, 11, 14, 4, 30) // 10:00 in India
@@ -69,5 +69,24 @@ describe('hourIn', () => {
     expect(hourIn('Asia/Dubai', t)).toBe('08:00')
     expect(hourIn('Asia/Kolkata', t)).toBe('10:00')
     expect(hourIn('UTC', Date.UTC(2026, 0, 1, 0, 5))).toBe('00:00')
+  })
+})
+
+describe('timeIn', () => {
+  // A real staging entry: the API's own `entryLocal` said 10:37 (UTC) at every site.
+  const entry = Date.UTC(2026, 11, 15, 10, 37)
+  it("shows an instant on the site's clock", () => {
+    expect(timeIn(entry, 'Asia/Dubai')).toBe('14:37')
+    expect(timeIn(entry, 'Asia/Tokyo')).toBe('19:37')
+    expect(timeIn(entry, 'America/Los_Angeles')).toBe('02:37')
+  })
+  it('follows daylight saving', () => {
+    expect(timeIn(Date.UTC(2026, 6, 15, 10, 37), 'America/Los_Angeles')).toBe('03:37')
+  })
+  it('writes midnight as 00:00, not 24:00', () => {
+    expect(timeIn(Date.UTC(2026, 11, 15, 20, 0), 'Asia/Dubai')).toBe('00:00')
+  })
+  it('is -- for someone still inside', () => {
+    expect(timeIn(null, 'Asia/Dubai')).toBe('--')
   })
 })
