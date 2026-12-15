@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import type { Site } from '@/lib/kloudspot'
 import { liveCardState } from '@/realtime/card-state'
-import { siteTotal, type Alert } from '@/realtime/events'
+import type { Alert } from '@/realtime/events'
 import { useRealtime } from '@/realtime/RealtimeProvider'
 import { BellIcon, CloseIcon } from './Icons'
 import { MetricCard, MetricSkeleton } from './MetricCard'
@@ -12,7 +12,7 @@ import { MetricCard, MetricSkeleton } from './MetricCard'
 
 export function LiveOccupancyCard({ siteId }: { siteId: string }) {
   const { status, occupancy } = useRealtime()
-  const value = siteTotal(occupancy, siteId)
+  const value = occupancy[siteId] ?? null
   const state = liveCardState(status, value)
 
   if (state === 'loading') return <MetricSkeleton />

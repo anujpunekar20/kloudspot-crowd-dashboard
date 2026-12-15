@@ -1,6 +1,6 @@
-// Dev-only stand-in for Kloudspot's Socket.IO server, which emits nothing while its simulator is
-// stopped. Run: npm run mock:socket -- <siteId>, with NEXT_PUBLIC_SOCKET_URL=http://localhost:4001
-// Event names and payloads match the assumptions in src/realtime/events.ts.
+// Dev-only stand-in for Kloudspot's Socket.IO server, for when its simulator is stopped. Run: npm run mock:socket -- <siteId>, with NEXT_PUBLIC_SOCKET_URL=http://localhost:4001
+// Event names and payloads copy the real ones (samples in src/realtime/events.test.ts).
+import { randomUUID } from 'node:crypto'
 import { Server } from 'socket.io'
 
 const siteId = process.argv[2] ?? '8bd0d580-fdac-44a4-a6e4-367253099c4e' // Dubai Mall
@@ -24,17 +24,25 @@ io.on('connection', (socket) => console.log(`client connected (${socket.id})`))
 setInterval(() => {
   for (const z of zones) {
     counts[z.zoneId] = Math.max(0, counts[z.zoneId] + Math.round((Math.random() - 0.45) * 8))
-    io.emit('live_occupancy', { siteId, zoneId: z.zoneId, count: counts[z.zoneId], ts: Date.now() })
+    const siteOccupancy = Object.values(counts).reduce((a, b) => a + b, 0)
+    const male = Math.round(siteOccupancy * 0.54)
+    io.emit('live_occupancy', {
+      ts: Date.now(), siteId, siteOccupancy, zoneId: z.zoneId, zoneOccupancy: counts[z.zoneId],
+      genderCount: { male, female: siteOccupancy - male },
+    })
   }
   if (Math.random() < 0.6) {
     const z = pick(zones)
     io.emit('alert', {
-      siteId,
-      personName: pick(people),
-      action: Math.random() < 0.6 ? 'entry' : 'exit',
-      zoneName: z.name,
-      severity: z.severity,
       ts: Date.now(),
+      eventId: randomUUID(),
+      direction: pick(['entry', 'exit', 'zone-entry', 'zone-exit']),
+      personName: pick(people),
+      severity: z.severity,
+      zoneName: z.name,
+      zoneId: z.zoneId,
+      siteName: 'Mock site',
+      siteId,
     })
   }
 }, 2000)

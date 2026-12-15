@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { io } from 'socket.io-client'
 import {
-  ALERT_EVENT, OCCUPANCY_EVENT, applyOccupancy, pushAlert, toAlert, toOccupancy,
+  ALERT_EVENT, OCCUPANCY_EVENT, pushAlert, toAlert, toOccupancy,
   type Alert, type OccupancyState,
 } from './events'
 
@@ -73,12 +73,12 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         }
       })
       if (process.env.NODE_ENV === 'development') {
-        // Event names are undocumented: log everything so the real names show up in the console.
+        // Events are undocumented: log everything, so a changed name or shape shows up in the console.
         socket.onAny((event, ...args) => console.debug('[socket]', event, args))
       }
       socket.on(OCCUPANCY_EVENT, (payload: unknown) => {
         const u = toOccupancy(payload)
-        if (u) setOccupancy((s) => applyOccupancy(s, u))
+        if (u) setOccupancy((s) => ({ ...s, [u.siteId]: u.count }))
       })
       socket.on(ALERT_EVENT, (payload: unknown) => {
         const a = toAlert(payload)
