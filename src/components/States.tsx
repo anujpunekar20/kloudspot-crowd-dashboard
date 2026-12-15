@@ -2,8 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useTransition, type ReactNode } from 'react'
-import { useFormStatus } from 'react-dom'
+import { useTransition } from 'react'
 
 /** A widget whose API call failed. Only this widget shows it; the rest of the page renders. */
 export function WidgetError({ what, inStrip }: { what: string; inStrip?: boolean }) {
@@ -36,19 +35,5 @@ export function EmptyState({ demoHref }: { demoHref?: string }) {
         </Link>
       )}
     </div>
-  )
-}
-
-/** A form's submit button. Disabled while its server action runs, so it can't be sent twice. */
-export function SubmitButton({ className, pendingChildren, children }: {
-  className: string
-  pendingChildren: ReactNode
-  children: ReactNode
-}) {
-  const { pending } = useFormStatus()
-  return (
-    <button type="submit" disabled={pending} className={className}>
-      {pending ? pendingChildren : children}
-    </button>
   )
 }

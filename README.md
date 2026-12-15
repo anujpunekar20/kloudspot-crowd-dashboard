@@ -50,7 +50,7 @@ NEXT_PUBLIC_SOCKET_URL=http://localhost:4001 npm run dev
 ### Tests
 
 ```bash
-npm test               # Vitest: time ranges and DST, formatting, URL parsing, pagination, socket payloads, live-card states
+npm test               # Vitest: time ranges and DST, formatting, URL parsing, the sign-in rate limit, pagination, socket payloads, live-card states
 npm run lint
 npm run build
 ```
@@ -77,9 +77,9 @@ The server keeps a past day's analytics in memory, starting two hours after that
 src/
   proxy.ts                 route guard (redirects without a session cookie)
   lib/                     time.ts (site-timezone day ranges), format.ts, view.ts, pages.ts,
-                           session.ts (cookie), kloudspot.ts (server-only API client)
+                           session.ts (cookie), rate-limit.ts (sign-in), kloudspot.ts (server-only API client)
   realtime/                events.ts (payload normalizers), card-state.ts, RealtimeProvider.tsx
-  app/login, app/(app)/dashboard, app/(app)/entries, app/api/socket-token, app/session-expired
+  app/login, app/(app)/dashboard, app/(app)/entries, app/api/socket-token, app/api/logout, app/session-expired
   components/              charts, metric strip, entries table, live card, alerts drawer
 scripts/mock-socket.mjs    dev-only Socket.IO stand-in
 ```
@@ -89,12 +89,21 @@ scripts/mock-socket.mjs    dev-only Socket.IO stand-in
 - The JWT is stored in an httpOnly, SameSite=Lax cookie (also `Secure` in production) that expires when the token does, after 1 hour. Page JavaScript can't read the cookie, so an XSS bug can't copy the token out of storage.
 - All REST calls happen on the server. Tokens, cookies and request headers are never logged or put in a URL.
 - If a token is expired or invalid (Kloudspot returns 403), the app clears the cookie and sends you back to sign in, without a redirect loop.
+- Logging out clears the cookie and loads a new page, so nothing from the old session stays in the browser tab.
+- Sign-in is rate limited: after 10 failed attempts from one IP address, it's blocked for the rest of a 15-minute window. Successful sign-ins and server outages don't count.
+- Response headers stop other sites from framing the app (`frame-ancestors 'none'`), stop browsers guessing content types (`nosniff`) and keep our URLs out of other sites' `Referer` headers.
 
 ### What is still exposed
 
 Socket.IO needs the JWT in its handshake, and the browser can't read the httpOnly cookie. So `/api/socket-token` hands the token to the page, which keeps it only in a local variable. A script running on our own origin could call that endpoint too. Other origins can't, and the token only lasts an hour.
 
 In production I'd close this by relaying the socket through our own server. The server would hold the Kloudspot connection using the cookie and forward events to the browser, so the JWT would never reach client code. Vercel Functions support WebSockets now, so this could run on the same host. For the take-home I kept the direct client connection that the brief describes.
+
+Three smaller gaps:
+
+- Logging out deletes the cookie, but the token itself stays valid until it expires, up to an hour. Kloudspot's API has no endpoint to revoke one.
+- The sign-in limit is counted in server memory, so each server instance keeps its own count and a redeploy resets it. It slows down guessing from one address but not an attack spread over many. In production I'd use a firewall rule or a shared store like Redis.
+- There is no script policy (CSP `script-src`) yet. A strict one needs a nonce per request, which would stop the sign-in page from being prerendered.
 
 ## Known limitations
 

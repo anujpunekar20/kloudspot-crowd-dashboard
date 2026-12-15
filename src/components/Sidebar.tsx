@@ -2,9 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { logoutAction } from '@/app/(app)/actions'
 import { EntriesIcon, LogoMark, LogoutIcon, OverviewIcon } from './Icons'
-import { SubmitButton } from './States'
 
 const NAV = [
   { href: '/dashboard', label: 'Overview', short: 'Overview', Icon: OverviewIcon },
@@ -54,24 +52,16 @@ export function Sidebar() {
         })}
       </ul>
 
-      <form action={logoutAction} className="md:mt-auto">
-        <SubmitButton
-          className="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-sm text-ink-2 transition-colors hover:bg-paper hover:text-ink disabled:opacity-60"
-          pendingChildren={<LogoutLabel text="Logging out…" />}
+      <form action="/api/logout" method="post" className="md:mt-auto">
+        <button
+          type="submit"
+          className="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-sm text-ink-2 transition-colors hover:bg-paper hover:text-ink"
         >
-          <LogoutLabel text="Log out" />
-        </SubmitButton>
+          <LogoutIcon />
+          {/* Icon only on phones, where the text is for screen readers. */}
+          <span className="sr-only sm:not-sr-only">Log out</span>
+        </button>
       </form>
     </nav>
-  )
-}
-
-/** Icon only on phones, where the text is for screen readers. */
-function LogoutLabel({ text }: { text: string }) {
-  return (
-    <>
-      <LogoutIcon />
-      <span className="sr-only sm:not-sr-only">{text}</span>
-    </>
   )
 }
