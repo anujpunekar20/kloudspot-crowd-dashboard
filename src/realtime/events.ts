@@ -7,10 +7,11 @@
 // Staging also emits `sim:event`, which repeats every alert under the same eventId. Don't
 // subscribe to it as well, or each alert shows twice.
 
+import type { Severity } from '@/lib/kloudspot'
+
 export const ALERT_EVENT = 'alert'
 export const OCCUPANCY_EVENT = 'live_occupancy'
 
-export type Severity = 'high' | 'medium' | 'low'
 export type Alert = {
   id: string
   siteId: string

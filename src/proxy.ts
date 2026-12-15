@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
 // Route guard. Only checks that the cookie EXISTS; Kloudspot decides if it's valid
-// (an expired token gets a 401, which goes through /session-expired).
+// (an expired token gets a 403, which goes through /session-expired).
 export function proxy(request: NextRequest) {
   const signedIn = request.cookies.has('session')
   const { pathname } = request.nextUrl
